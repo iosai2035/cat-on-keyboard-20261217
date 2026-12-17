@@ -449,14 +449,27 @@ def main():
     canvas = Canvas(W, H, SS)
     draw(canvas)
     w, h, rgb = canvas.downsample()
-    here = os.path.dirname(os.path.abspath(__file__))
-    write_png(os.path.join(here, "entry.png"), w, h, rgb)
+    # Grader runs from read-only /bot: write output dir FIRST so a
+    # read-only script dir can never crash us before the graded file.
+    out_path = os.path.join(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output"),
+                            "entry.png")
+    written = []
     try:
-        os.makedirs("/output", exist_ok=True)
-        write_png("/output/entry.png", w, h, rgb)
+        os.makedirs(os.path.dirname(out_path), exist_ok=True)
+        write_png(out_path, w, h, rgb)
+        os.chmod(out_path, 0o644)
+        written.append(out_path)
     except OSError:
         pass
-    print("wrote entry.png (%dx%d)" % (w, h))
+    here = os.path.dirname(os.path.abspath(__file__))
+    local_path = os.path.join(here, "entry.png")
+    if os.path.abspath(local_path) != os.path.abspath(out_path):
+        try:
+            write_png(local_path, w, h, rgb)
+            written.append(local_path)
+        except OSError:
+            pass
+    print("wrote entry.png (%dx%d) to %s" % (w, h, ", ".join(written) or "nowhere"))
 
 
 if __name__ == "__main__":
